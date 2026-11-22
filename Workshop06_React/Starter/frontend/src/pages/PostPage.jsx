@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 
-// TODO (student): Implement single-post view and delete flow.
-// Suggested steps:
-// 1) Fetch a single post with GET /api/posts/:id.
-// 2) Render title, author, date, and content.
-// 3) Add delete handler with DELETE /api/posts/:id.
-// 4) Navigate back to /blog after successful delete.
 function PostPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -15,22 +9,53 @@ function PostPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const postUrl = `/api/posts/${encodeURIComponent(id)}`
 
   useEffect(() => {
-    // TODO (student): Replace this placeholder with GET /api/posts/:id fetch logic.
-    setLoading(false)
-  }, [id])
+    const controller = new AbortController()
+    setLoading(true)
+    setPost(null)
+    setError(null)
+
+    async function loadPost() {
+      try {
+        const response = await fetch(postUrl, { signal: controller.signal })
+        if (!response.ok) {
+          throw new Error(response.status === 404 ? 'Post not found.' : 'Could not load the post.')
+        }
+        setPost(await response.json())
+      } catch (error) {
+        if (!controller.signal.aborted) setError(error.message)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    loadPost()
+    return () => controller.abort()
+  }, [postUrl])
 
   async function handleDelete() {
-    // TODO (student): Implement DELETE /api/posts/:id and navigate('/blog').
     setDeleting(true)
-    setError('TODO: implement DELETE /api/posts/:id in PostPage')
-    setDeleting(false)
+    setError(null)
+
+    try {
+      const response = await fetch(postUrl, { method: 'DELETE' })
+      if (!response.ok) {
+        const result = await response.json()
+        setError(result.error || 'Could not delete the post.')
+        return
+      }
+      navigate('/blog')
+    } catch {
+      setError('Could not delete the post.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
   if (loading) return <p className="status-msg">Loading…</p>
-  if (error && !post) return <p className="status-msg error">{error}</p>
-  if (!post) return <p className="status-msg">TODO: Load a post by id in PostPage.</p>
+  if (!post) return <p className="status-msg error">{error}</p>
 
   const date = post.createdAt
     ? new Date(post.createdAt).toLocaleDateString('fi-FI', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -47,6 +72,7 @@ function PostPage() {
 
       <p className="post-detail-content">{post.content}</p>
 
+      {error && <p className="status-msg error">{error}</p>}
       <div className="post-detail-actions">
         <Link to={`/posts/${id}/edit`} className="btn btn-secondary">
           Edit

@@ -2,12 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import PostForm from '../components/PostForm.jsx'
 
-// TODO (student): Implement edit flow.
-// Suggested steps:
-// 1) Fetch existing post with GET /api/posts/:id.
-// 2) Pass fetched data to PostForm as initialData.
-// 3) On submit, send PUT /api/posts/:id.
-// 4) Navigate back to /posts/:id after successful save.
 function EditPostPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -16,25 +10,59 @@ function EditPostPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
+  const postUrl = `/api/posts/${encodeURIComponent(id)}`
 
   useEffect(() => {
-    // TODO (student): Replace this placeholder with GET /api/posts/:id fetch logic.
-    setLoading(false)
-  }, [id])
+    const controller = new AbortController()
+    setLoading(true)
+    setPost(null)
+    setError(null)
+
+    async function loadPost() {
+      try {
+        const response = await fetch(postUrl, { signal: controller.signal })
+        if (!response.ok) {
+          throw new Error(response.status === 404 ? 'Post not found.' : 'Could not load the post.')
+        }
+        setPost(await response.json())
+      } catch (error) {
+        if (!controller.signal.aborted) setError(error.message)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    loadPost()
+    return () => controller.abort()
+  }, [postUrl])
 
   async function handleSubmit(e) {
     e.preventDefault()
+    const values = Object.fromEntries(new FormData(e.currentTarget))
     setSubmitting(true)
     setError(null)
 
-    // TODO (student): Implement PUT /api/posts/:id.
-    setError('TODO: implement PUT /api/posts/:id in EditPostPage')
-    setSubmitting(false)
+    try {
+      const response = await fetch(postUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setError(result.error || 'Could not save the post.')
+        return
+      }
+      navigate(`/posts/${result._id}`)
+    } catch {
+      setError('Could not save the post.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (loading) return <p className="status-msg">Loading…</p>
-  if (error && !post) return <p className="status-msg error">{error}</p>
-  if (!post) return <p className="status-msg">TODO: Load a post before editing.</p>
+  if (!post) return <p className="status-msg error">{error}</p>
 
   return (
     <div>

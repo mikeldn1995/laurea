@@ -2,12 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import PostForm from '../components/PostForm.jsx'
 
-// TODO (student): Implement create flow (POST /api/posts).
-// Suggested steps:
-// 1) Read form values in handleSubmit.
-// 2) POST JSON body to /api/posts.
-// 3) On success, navigate to /posts/:id.
-// 4) Show an error message on failure.
 function NewPostPage() {
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
@@ -15,12 +9,27 @@ function NewPostPage() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    const values = Object.fromEntries(new FormData(e.currentTarget))
     setSubmitting(true)
     setError(null)
 
-    // TODO (student): Implement this submit logic.
-    setError('TODO: implement POST /api/posts in NewPostPage')
-    setSubmitting(false)
+    try {
+      const response = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setError(result.error || 'Could not create the post.')
+        return
+      }
+      navigate(`/posts/${result._id}`)
+    } catch {
+      setError('Could not create the post.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
